@@ -1,6 +1,13 @@
 # Changelog — glmbot
 # Follows Keep a Changelog (https://keepachangelog.com). Versions are SemVer.
 
+## [2.1.2] — 2026-09-29
+### Fixed
+- Degraded cycles no longer poison equity or trip halts: a failed balance
+  fetch (cash=0 fallback) once tripped the daily-loss and drawdown halts on
+  phantom losses. Snapshots and all kill evaluations are now skipped when
+  balance or quotes are unavailable. Regression test included.
+
 ## [2.1.1] — 2026-09-25
 ### Fixed
 - Journal schema bug: table-level `UNIQUE(symbol, mode, status)` blocked the

@@ -348,41 +348,48 @@ class Trader:
                     log.error("entry scan failed for %s: %s", symbol, e)
                     stats["errors"] += 1
 
-        # 3) equity snapshot + kill switch
+        # 3) equity snapshot + kill switches. Degraded cycles (failed balance
+        # or no quotes) skip BOTH: a cash=0 fallback must never poison the
+        # curve or trip a halt on phantom losses.
+        degraded = not quotes
         try:
             cash = self._cash()
         except Exception as e:
-            log.error("balance fetch failed; snapshotting with last-known cash: %s", e)
+            log.error("balance fetch failed; skipping snapshot + kill checks: %s", e)
+            degraded = True
             cash = 0.0
         pos_val = sum(
             self.position_value(pos, quotes.get(pos["symbol"], pos["entry_price"]))
             for pos in self.store.open_positions(mode)
         )
         total = cash + pos_val
-        try:
-            self.store.snapshot_equity(mode, cash, pos_val)
-        except Exception as e:
-            log.error("equity snapshot failed: %s", e)
-        if self.risk.check_daily_loss(mode, total):
-            self.notifier.kill_switch(
-                f"[{mode.upper()}] DAILY LOSS CAP HIT - trading halted until tomorrow (UTC) "
-                f"(equity {total:.2f} {self.cfg.quote_asset})"
-            )
-        if self.risk.check_daily_profit(mode, total):
-            self.notifier.kill_switch(
-                f"[{mode.upper()}] DAILY PROFIT LOCK +{self.cfg.risk.daily_profit_lock_pct:g}% - "
-                f"banking the green day, no new entries until tomorrow (UTC) "
-                f"(equity {total:.2f} {self.cfg.quote_asset})"
-            )
-        if self.risk.check_consecutive_losses(mode):
-            self.notifier.kill_switch(
-                f"[{mode.upper()}] CONSECUTIVE LOSS HALT - trading halted until tomorrow (UTC)"
-            )
-        if self.risk.check_drawdown_halt(mode, total):
-            self.notifier.kill_switch(
-                f"[{mode.upper()}] DRAWDOWN HALT - trading halted until tomorrow (UTC) "
-                f"(equity {total:.2f} {self.cfg.quote_asset})"
-            )
+        if degraded:
+            log.warning("degraded cycle - equity snapshot and kill checks skipped")
+        else:
+            try:
+                self.store.snapshot_equity(mode, cash, pos_val)
+            except Exception as e:
+                log.error("equity snapshot failed: %s", e)
+            if self.risk.check_daily_loss(mode, total):
+                self.notifier.kill_switch(
+                    f"[{mode.upper()}] DAILY LOSS CAP HIT - trading halted until tomorrow (UTC) "
+                    f"(equity {total:.2f} {self.cfg.quote_asset})"
+                )
+            if self.risk.check_daily_profit(mode, total):
+                self.notifier.kill_switch(
+                    f"[{mode.upper()}] DAILY PROFIT LOCK +{self.cfg.risk.daily_profit_lock_pct:g}% - "
+                    f"banking the green day, no new entries until tomorrow (UTC) "
+                    f"(equity {total:.2f} {self.cfg.quote_asset})"
+                )
+            if self.risk.check_consecutive_losses(mode):
+                self.notifier.kill_switch(
+                    f"[{mode.upper()}] CONSECUTIVE LOSS HALT - trading halted until tomorrow (UTC)"
+                )
+            if self.risk.check_drawdown_halt(mode, total):
+                self.notifier.kill_switch(
+                    f"[{mode.upper()}] DRAWDOWN HALT - trading halted until tomorrow (UTC) "
+                    f"(equity {total:.2f} {self.cfg.quote_asset})"
+                )
         dt_ms = (time.time() - t0) * 1000
         self._cycle_ms.append(dt_ms)
         if len(self._cycle_ms) > 50:

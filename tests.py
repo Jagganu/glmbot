@@ -1302,6 +1302,23 @@ class TestReconcileCycle(unittest.TestCase):
             trader.run_once()
             self.assertIsNotNone(store.get_open_position("BNBUSDT", "live"))
 
+    def test_degraded_balance_skips_snapshot_and_halts(self):
+        # Regression: a failed balance fetch zeroed cash, tripping the daily
+        # halt on phantom losses and poisoning the equity curve.
+        with tempfile.TemporaryDirectory() as tmp:
+            trader, store, notifier = self._trader(tmp, [], symbols=("BNBUSDT",))
+            store.snapshot_equity("live", 10000.0, 0.0)  # healthy baseline
+            n_before = len(store.equity_history("live", limit=1000))
+
+            def boom():
+                raise BinanceError(500, -1000, "exchange down")
+
+            trader.client.futures_balance = boom
+            trader.run_once()
+            self.assertEqual(len(store.equity_history("live", limit=1000)), n_before)
+            halted, _ = trader.risk.halted("live")
+            self.assertFalse(halted)
+
 
 class TestIntrabarStops(unittest.TestCase):
     """#18: a bar whose LOW pierces the stop exits even if its close recovers."""
