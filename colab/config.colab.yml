@@ -1,0 +1,93 @@
+# ================= GLMBOT x KRONOS - GOOGLE COLAB CONFIG =================
+# Paper-mode testing config tuned for a free Colab GPU (T4) session.
+# No API keys needed: mode=paper only simulates fills from public market data.
+#
+# The Colab notebook (colab/glmbot_kronos_colab.ipynb) copies this file to
+# config.yml automatically. Edit values there or override below.
+
+api:
+  key: ""                       # NOT needed for paper mode / public market data
+  secret: ""
+  testnet: true                 # irrelevant in paper mode; keep true for safety
+
+trading:
+  quote_asset: "USDT"
+  mode: "paper"                 # PAPER ONLY on Colab - never put live keys in a notebook
+  trade_type: "spot"
+  leverage: 1
+  update_interval_sec: 60
+  exchange_stops: false         # paper mode has no exchange to arm stops on
+  regime_filter: false
+
+strategies:
+  # Kronos-only first so you can feel the AI's votes in isolation.
+  # To blend with TA: active: ["kronos", "ema_cross", "rsi_reversion"]
+  # and set risk.min_votes (e.g. 2) to require agreement.
+  active: ["kronos"]
+  kronos:
+    model_name: "NeoQuasar/Kronos-small"        # 24.7M params - fits free Colab GPU
+    tokenizer_name: "NeoQuasar/Kronos-Tokenizer-base"
+    device: "auto"              # picks cuda on Colab GPU runtimes
+    max_context: 512
+    lookback: 300               # candles fed to the model (<=512 context)
+    pred_len: 24                # forecast 24 x 15m bars (6h) ahead
+    horizon_bars: 6             # trade on the predicted close ~90 min ahead
+    buy_threshold_pct: 0.5      # expected >= +0.5% -> BUY vote
+    sell_threshold_pct: 0.5     # expected <= -0.5% -> SELL vote
+    refresh_every_bars: 1       # re-predict each closed bar (~every 15 min)
+    T: 1.0
+    top_p: 0.9
+    top_k: 0
+    sample_count: 1             # raise to 3-5 for smoother (slower) forecasts
+    kronos_repo_path: "Kronos"  # cloned inside the glmbot dir by the notebook
+    clip: 5
+  # ema_cross:
+  #   fast: 9
+  #   slow: 21
+
+risk:
+  quote_budget: 1000.0
+  per_trade_pct: 2.0
+  max_open_positions: 2
+  stop_loss_pct: 2.0
+  take_profit_pct: 4.0
+  trailing_stop_pct: 1.5
+  cooldown_min: 30
+  breakeven_trigger_pct: 2.0
+  breakeven_buffer_pct: 0.1
+  max_hold_min: 0
+  consecutive_loss_halt: 3
+  max_drawdown_halt_pct: 10.0
+  risk_per_trade_pct: 1.0
+  atr_stops: false
+  atr_period: 14
+  atr_sl_mult: 2.0
+  atr_tp_mult: 3.0
+  daily_loss_cap_pct: 5.0
+  min_votes: 1                 # kronos alone -> 1 vote triggers (no SELL veto)
+  max_daily_trades: 0
+  max_symbol_positions: 1
+  slippage_bps: 5.0            # realistic paper fills
+  stop_slippage_bps: 5.0
+  daily_profit_lock_pct: 0.0
+  chandelier_enabled: false
+  max_atr_pct: 0.0
+  min_atr_pct: 0.0
+  volume_filter_mult: 0.0
+  cooldown_after_loss_min: 0
+
+watchlist:
+  symbols: ["BTCUSDT", "ETHUSDT"]   # keep small: fewer symbols = faster Kronos loops
+
+storage:
+  sqlite_path: "data/glm.db"
+  klines_cache_dir: "data/cache"
+
+notifier:
+  telegram:
+    enabled: false
+    bot_token: ""
+    chat_id: ""
+  webhook:
+    enabled: false
+    url: ""

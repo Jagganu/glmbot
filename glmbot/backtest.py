@@ -141,7 +141,6 @@ class Backtester:
         self.fee_rate = FUT_TAKER_FEE if self.is_futures else SPOT_TAKER_FEE
         self.slip = max(0.0, cfg.risk.slippage_bps) / 10_000.0
         self.stop_slip = max(0.0, cfg.risk.stop_slippage_bps) / 10_000.0
-        self.stop_slip = max(0.0, cfg.risk.stop_slippage_bps) / 10_000.0
         # funding: symbol -> sorted [(funding_time_ms, rate)] (futures only)
         self.funding: dict[str, list[tuple[int, float]]] = {}
         for sym, evts in (funding or {}).items():
@@ -509,6 +508,11 @@ class Backtester:
             )
         if "cci_reversion" in active:
             need = max(need, int(p.get("cci_reversion", {}).get("period", 20)) + 2)
+        if "kronos" in active:
+            # Kronos needs its full lookback before forecasts are meaningful;
+            # the strategy itself HOLDs on shorter windows (warmup guard), but
+            # reserving the rows here keeps the evaluable bar count honest.
+            need = max(need, int(p.get("kronos", {}).get("lookback", 300)))
         if self.risk_cfg.atr_stops:
             need = max(need, self.risk_cfg.atr_period + 2)
         if self.risk_cfg.chandelier_enabled:
