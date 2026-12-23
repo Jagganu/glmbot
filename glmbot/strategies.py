@@ -13,7 +13,8 @@ Conventions
 Built-ins: ema_cross, rsi_reversion, macd, bollinger, supertrend,
 donchian_breakout, vwap_trend, stoch_rsi_cross, bollinger_squeeze,
 trend_momentum, adx_trend, ichimoku_trend, keltner_breakout, obv_trend,
-mfi_reversion, tema_trend, stoch_cross, cci_reversion. Add new ones by
+mfi_reversion, tema_trend, stoch_cross, cci_reversion, kronos (AI foundation
+model forecast - needs torch + the Kronos repo, loads lazily). Add new ones by
 subclassing :class:`Strategy` and registering in :data:`REGISTRY`.
 """
 
@@ -903,3 +904,13 @@ def build_strategies(names: list[str], params: dict[str, dict]) -> list[Strategy
     if not out:
         raise ValueError("no strategies enabled (strategies.active is empty)")
     return out
+
+
+# ---- optional AI strategies (lazy heavy deps, registered at import time) ----
+# Imported last to avoid a circular import: kronos_strategy subclasses Strategy
+# and reuses BUY/SELL/HOLD/Signal from this module. Importing it never loads
+# torch - the Kronos model itself is built lazily on first evaluate().
+from .kronos_strategy import KronosStrategy  # noqa: E402
+
+REGISTRY[KronosStrategy.name] = KronosStrategy
+STRATEGY_CATALOG.append(KronosStrategy.meta)
