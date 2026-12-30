@@ -19,6 +19,7 @@ import hashlib
 import hmac
 import json as _json
 import logging
+import os
 import random
 import threading
 import time
@@ -39,11 +40,15 @@ FUT = "https://fapi.binance.com"
 FUT_TN = "https://testnet.binancefuture.com"
 
 USER_AGENT = f"glmbot/{__version__} (+https://github.com/glmbot)"
+# Public market-data mirror (spot only, no keys) - reachable where api.binance.com
+# is geo-blocked (e.g. Google Colab US IPs). Override with GLMBOT_DATA_BASE.
+DATA_MIRROR = "https://data-api.binance.vision"
 GEO_MSG = (
     "Binance returned HTTP 451 (restricted location). "
     "Your IP/country is geo-blocked by binance.com. "
     "Options: use the testnet, trade from an allowed region, "
-    "or point the bot at a compliant endpoint/proxy."
+    "or point the bot at a compliant endpoint/proxy "
+    "(public spot data: export GLMBOT_DATA_BASE=https://data-api.binance.vision)."
 )
 
 
@@ -207,7 +212,10 @@ class BinanceClient:
             self.open_orders_path = "/api/v3/openOrders"
             self.account_path = "/api/v3/account"
         # --- data source routing ---
-        self.data_base = PUB
+        # Public klines/prices come from api.binance.com by default; on
+        # geo-blocked networks (451) set GLMBOT_DATA_BASE to the official
+        # read-only mirror https://data-api.binance.vision (spot data only).
+        self.data_base = os.environ.get("GLMBOT_DATA_BASE", PUB).rstrip("/")
         self.data_info_path = "/api/v3/exchangeInfo"
         self.data_kline_path = "/api/v3/klines"
         self.data_price_path = "/api/v3/ticker/price"

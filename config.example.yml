@@ -32,10 +32,10 @@ trading:
   regime_allow_chop: false   # true = allow longs in chop (breakout traders only)
 
 strategies:
-  # Available (18): ema_cross, rsi_reversion, macd, bollinger, supertrend,
+  # Available (19): ema_cross, rsi_reversion, macd, bollinger, supertrend,
   #   donchian_breakout, vwap_trend, stoch_rsi_cross, bollinger_squeeze,
   #   trend_momentum, adx_trend, ichimoku_trend, keltner_breakout, obv_trend,
-  #   mfi_reversion, tema_trend, stoch_cross, cci_reversion.
+  #   mfi_reversion, tema_trend, stoch_cross, cci_reversion, kronos (AI).
   # Run `py bot.py strategies` for signal logic + parameters.
   # NOTE: changing `active` changes vote math (risk.min_votes) - backtest first.
   active: ["ema_cross", "rsi_reversion", "macd", "bollinger"]
@@ -103,6 +103,28 @@ strategies:
   #   period: 20
   #   oversold: -100
   #   overbought: 100
+  # --- kronos: AI foundation-model K-line forecast (needs torch + Kronos repo) ---
+  # Setup: git clone https://github.com/shiyu-coder/Kronos.git  (next to the bot)
+  #        pip install torch einops huggingface_hub safetensors
+  # Weights download automatically from HuggingFace on first run (~100 MB for
+  # Kronos-small). Slow devices: raise refresh_every_bars to reuse decisions.
+  # kronos:
+  #   model_name: "NeoQuasar/Kronos-small"       # or Kronos-base (102M, slower)
+  #   tokenizer_name: "NeoQuasar/Kronos-Tokenizer-base"
+  #   device: "auto"             # auto | cuda | cpu | mps
+  #   max_context: 512
+  #   lookback: 300              # candles fed to the model (<= max_context)
+  #   pred_len: 24               # bars to forecast
+  #   horizon_bars: 6            # predicted bar to trade on (1..pred_len)
+  #   buy_threshold_pct: 0.5     # expected % return for a BUY vote
+  #   sell_threshold_pct: 0.5    # expected % drop for a SELL vote
+  #   refresh_every_bars: 1      # 1 = re-predict every closed bar; 4 = every hour
+  #   T: 1.0
+  #   top_p: 0.9
+  #   top_k: 0
+  #   sample_count: 1            # >1 averages multiple forecast paths (slower)
+  #   kronos_repo_path: "Kronos" # checkout containing model/ (or KRONOS_REPO_PATH)
+  #   clip: 5
 
 risk:
   quote_budget: 1000.0         # total quote allocated to the bot (sizing anchor)

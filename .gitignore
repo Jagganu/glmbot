@@ -8,3 +8,5 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.log
+# Kronos repo checkout (Colab/local setup)
+Kronos/
